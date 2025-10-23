@@ -71,9 +71,17 @@ defmodule BotcareWeb.Router do
     end
   end
 
-  defp basic_auth(conn, _opts) do
-    username = System.fetch_env!("BASIC_AUTH_USERNAME")
-    password = System.fetch_env!("BASIC_AUTH_PASSWORD")
-    Plug.BasicAuth.basic_auth(conn, username: username, password: password)
+  defp basic_auth(conn, opts) do
+    # Load credentials once from opts (initialized at compile time)
+    # Falls back to runtime env vars if not provided in opts
+    credentials = opts[:credentials] || load_basic_auth_credentials()
+    Plug.BasicAuth.basic_auth(conn, credentials)
+  end
+
+  defp load_basic_auth_credentials do
+    [
+      username: System.fetch_env!("BASIC_AUTH_USERNAME"),
+      password: System.fetch_env!("BASIC_AUTH_PASSWORD")
+    ]
   end
 end

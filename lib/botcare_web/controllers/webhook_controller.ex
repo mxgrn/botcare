@@ -1,8 +1,10 @@
 defmodule BotcareWeb.WebhookController do
   use BotcareWeb, :controller
+  require Logger
 
   alias Botcare.Bots
   alias Botcare.Bots.Bot
+  alias Botcare.TelegramClient
 
   @default_maintenance_message """
   🔧 The bot is in maintenance mode. Your message has been ignored.
@@ -12,7 +14,7 @@ defmodule BotcareWeb.WebhookController do
     secret = Application.get_env(:botcare, :telegram)[:webhook_secret]
 
     with [^secret] <- Plug.Conn.get_req_header(conn, "x-telegram-bot-api-secret-token"),
-         %Bot{} = bot <- Bots.get(bot_id),
+         %Bot{} = bot <- Bots.get_bot(bot_id),
          {:ok, chat_id} <- extract_chat_id(params),
          :ok <-
            TelegramClient.send_message(
@@ -20,6 +22,10 @@ defmodule BotcareWeb.WebhookController do
              chat_id,
              bot.maintenance_message || @default_maintenance_message
            ) do
+      Logger.debug("Maintenance message sent to bot #{bot_id}, chat #{chat_id}")
+    else
+      error ->
+        Logger.warning("Maintenance webhook failed for bot #{bot_id}: #{inspect(error)}")
     end
 
     text(conn, "OK")

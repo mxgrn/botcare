@@ -6,7 +6,7 @@ defmodule BotcareWeb.BotLive.Index do
 
   @impl true
   def mount(_params, _session, socket) do
-    {:ok, assign(socket, :bots, list_bots())}
+    {:ok, assign(socket, :bots, Bots.list_bots())}
   end
 
   @impl true
@@ -37,37 +37,21 @@ defmodule BotcareWeb.BotLive.Index do
     bot = Bots.get_bot!(id)
     {:ok, _} = Bots.delete_bot(bot)
 
-    {:noreply, assign(socket, :bots, list_bots())}
+    {:noreply, assign(socket, :bots, Bots.list_bots())}
   end
 
   def handle_event("toggle", %{"id" => id}, socket) do
     bot = Bots.get_bot!(id)
+    maintenance_url = Routes.webhook_url(socket, :maintenance, id)
 
-    new_webhook_url =
-      case bot do
-        %{active: true} -> maintenance_url(socket, id)
-        %{active: false} -> bot.endpoint
-      end
+    case Bots.toggle_webhook(bot, maintenance_url) do
+      {:ok, _bot} ->
+        {:noreply, assign(socket, :bots, Bots.list_bots())}
 
-    TelegramClient.set_webhook(bot, new_webhook_url)
-    |> case do
-      :ok ->
-        Bots.toggle!(bot)
-        {:noreply, assign(socket, :bots, list_bots())}
-
-      _ ->
+      {:error, reason} ->
         {:noreply,
          socket
-         |> put_flash(:error, "Could not update webhook URL")}
+         |> put_flash(:error, "Could not update webhook URL: #{reason}")}
     end
-  end
-
-  defp list_bots do
-    Bots.list_bots()
-  end
-
-  defp maintenance_url(socket, id) do
-    Routes.webhook_url(socket, :maintenance, id)
-    # BotcareWeb.Endpoint.url() <> "/maintenance"
   end
 end
